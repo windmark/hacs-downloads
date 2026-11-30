@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T13:17:09.317Z",
+  "updatedAt": "2026-11-30T15:18:19.346Z",
   "projects": {
     "ef-powerocean-tcpmodbus": {
       "releases": {
@@ -170,6 +170,12 @@
         }
       },
       "issues": [
+        {
+          "number": 256,
+          "title": "Battery Cycles No Longer Reported",
+          "createdAt": "2026-11-30T09:02:45Z",
+          "url": "https://github.com/MaxGrmm/EF-PowerOcean-TcpModbus/issues/256"
+        },
         {
           "number": 254,
           "title": "Ocean2 3-Phase reports wrong sensor data for grid-power",
@@ -1137,6 +1143,23 @@
               "2.10.1": 27,
               "2.11.0": 11,
               "2.9.5": 8,
+              "2.9.4": 1,
+              "2.9.3": 2,
+              "2.0.1": 1,
+              "2.0.5-PreRelease": 1,
+              "2.5.0": 1,
+              "2.3.0": 1,
+              "2.10.0": 1,
+              "2.4.3": 2,
+              "2.8.1": 1
+            }
+          },
+          "2026-11-30": {
+            "total": 58,
+            "versions": {
+              "2.11.0": 31,
+              "2.10.1": 11,
+              "2.9.5": 5,
               "2.9.4": 1,
               "2.9.3": 2,
               "2.0.1": 1,
