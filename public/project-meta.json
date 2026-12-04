@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T03:44:10.660Z",
+  "updatedAt": "2026-12-04T05:09:34.042Z",
   "projects": {
     "ef-powerocean-tcpmodbus": {
       "releases": {
@@ -135,7 +135,8 @@
         "v2.11.0": "2026-11-26T21:40:54Z",
         "v2.12.0": "2026-12-02T22:07:19Z",
         "v2.12.0-beta.3": "2026-12-02T21:50:55Z",
-        "v2.12.0-beta.2": "2026-12-02T21:35:52Z"
+        "v2.12.0-beta.2": "2026-12-02T21:35:52Z",
+        "v2.13.0-beta.1": "2026-12-03T17:50:12Z"
       },
       "stars": {
         "total": 32,
@@ -173,6 +174,12 @@
         }
       },
       "issues": [
+        {
+          "number": 264,
+          "title": "Newer EcoFlow Local API doc (Nov 2026) — 40534 BIT8–9 (\"battery power switch\") for true 0 W hold_bat",
+          "createdAt": "2026-12-03T07:14:10Z",
+          "url": "https://github.com/MaxGrmm/EF-PowerOcean-TcpModbus/issues/264"
+        },
         {
           "number": 256,
           "title": "Battery Cycles No Longer Reported",
@@ -1204,6 +1211,23 @@
               "2.5.0": 1,
               "2.3.0": 1,
               "2.10.0": 1,
+              "2.4.3": 2,
+              "2.8.1": 1
+            }
+          },
+          "2026-12-04": {
+            "total": 58,
+            "versions": {
+              "2.11.0": 33,
+              "2.9.5": 3,
+              "2.9.4": 1,
+              "2.10.1": 6,
+              "2.9.3": 2,
+              "2.0.1": 1,
+              "2.0.5-PreRelease": 1,
+              "2.5.0": 1,
+              "2.3.0": 1,
+              "2.12.0": 6,
               "2.4.3": 2,
               "2.8.1": 1
             }
