@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-07T15:09:03.714Z",
+  "updatedAt": "2026-12-08T15:26:41.688Z",
   "projects": {
     "ef-powerocean-tcpmodbus": {
       "releases": {
@@ -139,7 +139,8 @@
         "v2.13.0-beta.1": "2026-12-03T17:50:12Z",
         "v2.13.0-beta.2": "2026-12-04T06:23:49Z",
         "v2.13.0": "2026-12-07T10:30:54Z",
-        "v2.13.0-beta.3": "2026-12-07T08:36:43Z"
+        "v2.13.0-beta.3": "2026-12-07T08:36:43Z",
+        "v2.13.1-beta.1": "2026-12-08T15:26:16Z"
       },
       "stars": {
         "total": 32,
@@ -177,6 +178,18 @@
         }
       },
       "issues": [
+        {
+          "number": 276,
+          "title": "Hold battery repair - potential false positive?",
+          "createdAt": "2026-12-08T08:12:08Z",
+          "url": "https://github.com/MaxGrmm/EF-PowerOcean-TcpModbus/issues/276"
+        },
+        {
+          "number": 275,
+          "title": "PowerOcean Plus: natives „Batterie halten“ lässt über Zeiträume von Minuten ca. 75 W durch und bei L",
+          "createdAt": "2026-12-08T07:31:26Z",
+          "url": "https://github.com/MaxGrmm/EF-PowerOcean-TcpModbus/issues/275"
+        },
         {
           "number": 264,
           "title": "Newer EcoFlow Local API doc (Nov 2026) — 40534 BIT8–9 (\"battery power switch\") for true 0 W hold_bat",
@@ -1274,6 +1287,23 @@
             "versions": {
               "2.12.0": 37,
               "2.11.0": 9,
+              "2.9.5": 3,
+              "2.9.4": 1,
+              "2.9.3": 2,
+              "2.0.1": 1,
+              "2.0.5-PreRelease": 1,
+              "2.5.0": 1,
+              "2.10.1": 2,
+              "2.4.3": 2,
+              "2.8.1": 1
+            }
+          },
+          "2026-12-08": {
+            "total": 60,
+            "versions": {
+              "2.12.0": 16,
+              "2.11.0": 9,
+              "2.13.0": 21,
               "2.9.5": 3,
               "2.9.4": 1,
               "2.9.3": 2,
