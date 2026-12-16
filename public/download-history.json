@@ -19095,12 +19095,12 @@
       }
     },
     {
-      "capturedAt": "2026-12-16T00:18:13.087Z",
+      "capturedAt": "2026-12-16T15:20:19.980Z",
       "projects": {
         "ef-powerocean-tcpmodbus": {
-          "total": 3576,
+          "total": 3585,
           "releases": {
-            "v2.14.1": 217,
+            "v2.14.1": 226,
             "v2.14.1-beta.4": 4,
             "v2.14.1-beta.3": 3,
             "v2.14.1-beta.2": 2,
