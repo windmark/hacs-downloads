@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-14T20:44:36.695Z",
+  "updatedAt": "2026-12-16T00:18:13.087Z",
   "projects": {
     "ef-powerocean-tcpmodbus": {
       "releases": {
@@ -188,6 +188,12 @@
         }
       },
       "issues": [
+        {
+          "number": 295,
+          "title": "Ocean 2 Three Phase doesn't support native hold battery",
+          "createdAt": "2026-12-15T16:10:05Z",
+          "url": "https://github.com/MaxGrmm/EF-PowerOcean-TcpModbus/issues/295"
+        },
         {
           "number": 276,
           "title": "Hold battery repair - potential false positive?",
@@ -1418,6 +1424,25 @@
               "2.13.0": 15,
               "2.14.1": 16,
               "2.14.0": 15,
+              "2.9.5": 3,
+              "2.9.4": 1,
+              "2.9.3": 2,
+              "2.11.0": 3,
+              "2.0.1": 1,
+              "2.0.5-PreRelease": 1,
+              "2.5.0": 1,
+              "2.10.1": 1,
+              "2.12.0": 2,
+              "2.4.3": 2,
+              "2.8.1": 1
+            }
+          },
+          "2026-12-16": {
+            "total": 66,
+            "versions": {
+              "2.13.0": 9,
+              "2.14.1": 31,
+              "2.14.0": 8,
               "2.9.5": 3,
               "2.9.4": 1,
               "2.9.3": 2,
