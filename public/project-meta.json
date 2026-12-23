@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T11:28:43.649Z",
+  "updatedAt": "2026-12-23T11:25:20.738Z",
   "projects": {
     "ef-powerocean-tcpmodbus": {
       "releases": {
@@ -154,7 +154,8 @@
         "v2.14.2": "2026-12-17T09:49:41Z",
         "v2.14.2-beta.3": "2026-12-16T22:06:14Z",
         "v2.14.2-beta.2": "2026-12-16T18:36:38Z",
-        "v2.14.2-beta.1": "2026-12-16T17:42:00Z"
+        "v2.14.2-beta.1": "2026-12-16T17:42:00Z",
+        "v2.14.3-beta.1": "2026-12-23T10:21:28Z"
       },
       "stars": {
         "total": 32,
@@ -192,6 +193,12 @@
         }
       },
       "issues": [
+        {
+          "number": 301,
+          "title": "Modbus Control unavailable between polls, native hold ignored on PowerOcean, and mode 7 under Modbus",
+          "createdAt": "2026-12-22T11:34:30Z",
+          "url": "https://github.com/MaxGrmm/EF-PowerOcean-TcpModbus/issues/301"
+        },
         {
           "number": 295,
           "title": "Ocean 2 Three Phase doesn't support native hold battery",
@@ -1567,6 +1574,26 @@
               "2.9.3": 2,
               "2.11.0": 2,
               "2.14.1": 12,
+              "2.0.1": 1,
+              "2.0.5-PreRelease": 1,
+              "2.5.0": 1,
+              "2.10.1": 1,
+              "2.12.0": 2,
+              "2.14.0": 2,
+              "2.13.0": 4,
+              "2.4.3": 2,
+              "2.8.1": 1
+            }
+          },
+          "2026-12-23": {
+            "total": 77,
+            "versions": {
+              "2.14.2": 43,
+              "2.9.5": 3,
+              "2.9.4": 1,
+              "2.9.3": 2,
+              "2.11.0": 2,
+              "2.14.1": 11,
               "2.0.1": 1,
               "2.0.5-PreRelease": 1,
               "2.5.0": 1,
