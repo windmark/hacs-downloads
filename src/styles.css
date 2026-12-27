@@ -396,6 +396,7 @@ td { border-top: 1px solid #edf1f4; color: var(--muted); font-size: 11px; paddin
 .velocity-column { grid-template-rows: 30px 1fr 30px; }
 .is-striped, .bar-segment.is-striped { background: repeating-linear-gradient(135deg, #c9a5ea 0 3px, #efe4fa 3px 6px); }
 .growth-summary p .release-dot { margin-right: 2px; }
+.is-stale { color: #b76530; font-weight: 700; }
 
 /* Launch curves */
 .lifecycle-panel { margin-top: 14px; padding: 25px 28px 18px; }
