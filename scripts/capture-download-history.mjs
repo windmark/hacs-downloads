@@ -48,12 +48,12 @@ async function getJson(url) {
 }
 
 async function fetchProject(project) {
-  const headers = githubHeaders();
-
-  const response = await fetch(`https://api.github.com/repos/${project.owner}/${project.repo}/releases?per_page=100`, { headers });
-  if (!response.ok) throw new Error(`${project.owner}/${project.repo}: GitHub returned ${response.status}`);
-
-  const payload = await response.json();
+  const payload = [];
+  for (let page = 1; ; page += 1) {
+    const batch = await getJson(`https://api.github.com/repos/${project.owner}/${project.repo}/releases?per_page=100&page=${page}`);
+    payload.push(...batch);
+    if (batch.length < 100) break;
+  }
   const trackedAssets = projectAssets(project);
   const releaseEntries = payload.flatMap((release) => {
     if (release.draft || !release.published_at) return [];
