@@ -1,6 +1,6 @@
 # HACS Download Analytics
 
-[![Deploy dashboard](https://github.com/thomasgregg/hacs-downloads/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/thomasgregg/hacs-downloads/actions/workflows/deploy-pages.yml)
+[![Deploy dashboard](https://github.com/windmark/hacs-downloads/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/windmark/hacs-downloads/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
 
@@ -8,7 +8,7 @@ A fast, privacy-friendly dashboard for exploring GitHub release-asset downloads 
 
 HACS Download Analytics turns the download counters exposed by GitHub Releases into a clear, responsive overview of total downloads, daily and weekly growth, distribution, and per-version performance. Projects can track either one release asset or a labeled pair, with combined totals and separate asset-level results shown in the same dashboard. The site remains fully static: no database or always-on backend is required. A scheduled GitHub Action records one compact history snapshot per day.
 
-[View the live dashboard](https://thomasgregg.github.io/hacs-downloads/) · [Report an issue](https://github.com/thomasgregg/hacs-downloads/issues)
+[View the live dashboard](https://windmark.github.io/hacs-downloads/)
 
 ![HACS Download Analytics dashboard](docs/dashboard.png)
 
@@ -72,7 +72,7 @@ GitHub's automatically generated source archives are not release assets and do n
 ### Run locally
 
 ```bash
-git clone https://github.com/thomasgregg/hacs-downloads.git
+git clone https://github.com/windmark/hacs-downloads.git
 cd hacs-downloads
 npm ci
 npm run dev
@@ -241,10 +241,12 @@ For a high-traffic deployment, use a server-side proxy with appropriate authenti
 
 ## Contributing
 
-Bug reports and focused pull requests are welcome. Before opening a pull request, run `npm run build` and confirm that the dashboard works at both desktop and mobile widths.
+Focused pull requests are welcome. Before opening a pull request, run `npm test` and `npm run build`, and confirm that the dashboard works at both desktop and mobile widths.
 
 ## License
 
 HACS Download Analytics is available under the [MIT License](LICENSE). Copyright © 2026 Thomas Gregg.
+
+This is an independently maintained project that started as a fork of [thomasgregg/hacs-downloads](https://github.com/thomasgregg/hacs-downloads).
 
 This project is independent and is not affiliated with or endorsed by HACS, Home Assistant, or GitHub.
