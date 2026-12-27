@@ -11,7 +11,6 @@ import {
   ChevronRight,
   Clock3,
   Check,
-  ChevronDown,
   Download,
   ExternalLink,
   FileDown,
@@ -31,11 +30,19 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import { useTooltip } from './Tooltip';
 import type { TipRow } from './Tooltip';
-import projectConfigs from './projects.json';
+import { PROJECTS, LAST_PROJECT_KEY, getProject, resolveAssetName, projectAssets, displayAssetName, getInitialProjectId } from './projects';
+import type { TrackedAssetConfig } from './projects';
+import { isDownloadHistory, calculateMetricGrowth, buildGrowthSeries } from './growth';
+import type { HistoryProjectSnapshot, DownloadHistory, GrowthSeriesPoint } from './growth';
+import { shortVersionLabels, formatNumber, formatDate, timeAgo, formatTime, formatShortDate, formatAge, formatSignedNumber, formatGrowthPercentage } from './format';
+import { RATE_LIMIT_RESET_KEY, snapshotCacheKey, readRateLimitReset, readCachedSnapshot } from './snapshotCache';
+import type { ReleaseMetric, DashboardSnapshot } from './snapshotCache';
+import { StatCard } from './StatCard';
+import { ProjectSelector } from './ProjectSelector';
 import { fetchAllReleases, formatGitHubStarCount, parseGitHubStarCount } from './github';
 import { buildReleaseComparison, filterPrereleases, formatReleaseAge } from './releaseComparison';
 import {
@@ -83,41 +90,6 @@ import { latestInstalls, parseProjectMeta } from './meta';
 import type { ProjectMetaFile } from './meta';
 import { InsightTile, LaunchHeatmap, LineChart, PortfolioTable, ReleaseDetail, formatDays } from './Lifecycle';
 
-type AssetMatcher =
-  | { assetName: string; assetNameTemplate?: never }
-  | { assetName?: never; assetNameTemplate: string };
-
-type TrackedAssetConfig = AssetMatcher & {
-  id: string;
-  label: string;
-};
-
-type ProjectAsset = AssetMatcher & { assets?: never };
-type ProjectAssets = { assetName?: never; assetNameTemplate?: never; assets: [TrackedAssetConfig, TrackedAssetConfig] };
-
-type ProjectConfig = (ProjectAsset | ProjectAssets) & {
-  id: string;
-  name: string;
-  owner: string;
-  repo: string;
-  mark: string;
-  description: string;
-};
-
-type ReleaseMetric = {
-  version: string;
-  downloads: number;
-  publishedAt: string;
-  size: number;
-  url: string;
-  prerelease: boolean;
-  assets?: Record<string, {
-    downloads: number;
-    size: number;
-  }>;
-  reactions?: { total: number; positive: number; negative: number };
-};
-
 type GitHubRelease = {
   tag_name: string;
   published_at: string | null;
@@ -136,59 +108,6 @@ type GitHubRepository = {
   stargazers_count: number;
 };
 
-type DashboardSnapshot = {
-  releases: ReleaseMetric[];
-  stars?: number;
-  updatedAt: string;
-};
-
-type HistoryProjectSnapshot = {
-  total: number;
-  releases: Record<string, number>;
-  prereleases?: string[];
-  assets?: Record<string, number>;
-  releaseAssets?: Record<string, Record<string, number>>;
-};
-
-type HistorySnapshot = {
-  capturedAt: string;
-  projects: Record<string, HistoryProjectSnapshot>;
-};
-
-type DownloadHistory = {
-  schemaVersion: 1;
-  snapshots: HistorySnapshot[];
-};
-
-type GrowthDelta = {
-  absolute: number;
-  percentage: number | null;
-};
-
-type MetricGrowth = {
-  day: GrowthDelta | null;
-  week: GrowthDelta | null;
-  capturedAt: string | null;
-};
-
-type GrowthSeriesPoint = {
-  capturedAt: string;
-  label: string;
-  value: number;
-  assets?: Record<string, number>;
-};
-
-type GrowthHistoryPoint = {
-  capturedAt: string;
-  total: number;
-  assets?: Record<string, number>;
-};
-
-const PROJECTS = projectConfigs as readonly ProjectConfig[];
-
-const DEFAULT_PROJECT_ID = PROJECTS[0].id;
-const LAST_PROJECT_KEY = 'hacs-downloads-selected-project-v1';
-const RATE_LIMIT_RESET_KEY = 'hacs-downloads-rate-limit-reset-v1';
 const FILTERS_KEY = 'hacs-downloads-filters-v1';
 // Pastel categorical palette, assigned by recency so a version keeps its colour across charts.
 // Index 0 (teal) always belongs to the newest coloured stable release.
@@ -218,17 +137,6 @@ function segmentAtPointer(event: ReactMouseEvent<HTMLElement>, shares: readonly 
   return -1;
 }
 
-/** Strips the shared version prefix (e.g. `v0.7.`) so narrow screens can show `.30`. */
-function shortVersionLabels(versions: readonly string[]) {
-  if (versions.length < 2) return new Map(versions.map((version) => [version, version]));
-  let prefix = versions[0];
-  for (const version of versions) {
-    while (!version.startsWith(prefix)) prefix = prefix.slice(0, -1);
-  }
-  const cut = prefix.lastIndexOf('.');
-  return new Map(versions.map((version) => [version, cut > 0 && version.length > cut + 1 ? version.slice(cut) : version]));
-}
-
 type ScopeKind = 'channel' | 'window';
 type Filters = { releaseWindow: ReleaseWindow; includePrereleases: boolean };
 
@@ -248,238 +156,9 @@ function getInitialFilters(): Filters {
   }
   return filters;
 }
+
 // Unauthenticated visitors get 60 GitHub requests per hour; each refresh uses one per 100 releases plus one.
 const REFRESH_INTERVAL_MS = 600_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function getProject(projectId: string) {
-  return PROJECTS.find((candidate) => candidate.id === projectId) ?? PROJECTS[0];
-}
-
-function resolveAssetName(asset: AssetMatcher, tag: string) {
-  if (asset.assetName !== undefined) return asset.assetName;
-  const version = tag.replace(/^v/i, '');
-  return asset.assetNameTemplate
-    .replaceAll('{tag}', tag)
-    .replaceAll('{version}', version);
-}
-
-function projectAssets(project: ProjectConfig): TrackedAssetConfig[] {
-  if (project.assets) return project.assets;
-  return [{
-    id: 'release',
-    label: 'Release asset',
-    ...(project.assetName !== undefined
-      ? { assetName: project.assetName }
-      : { assetNameTemplate: project.assetNameTemplate }),
-  }];
-}
-
-function displayAssetName(project: ProjectConfig) {
-  if (project.assets) return `${project.assets.length} tracked assets`;
-  return project.assetName ?? project.assetNameTemplate;
-}
-
-function getInitialProjectId() {
-  try {
-    const queryProject = new URLSearchParams(window.location.search).get('project');
-    if (queryProject && PROJECTS.some((project) => project.id === queryProject)) return queryProject;
-    const storedProject = window.localStorage.getItem(LAST_PROJECT_KEY);
-    if (storedProject && PROJECTS.some((project) => project.id === storedProject)) return storedProject;
-  } catch {
-    // The default project works when URL or storage access is unavailable.
-  }
-  return DEFAULT_PROJECT_ID;
-}
-
-function snapshotCacheKey(projectId: string) {
-  return `hacs-downloads-snapshot-${projectId}-v4`;
-}
-
-function readRateLimitReset(): number | null {
-  try {
-    const resetAt = Number(window.localStorage.getItem(RATE_LIMIT_RESET_KEY));
-    if (Number.isFinite(resetAt) && resetAt > Date.now()) return resetAt;
-    window.localStorage.removeItem(RATE_LIMIT_RESET_KEY);
-  } catch {
-    // Rate-limit backoff still works for the current page without storage.
-  }
-  return null;
-}
-
-function readCachedSnapshot(projectId: string): DashboardSnapshot | null {
-  try {
-    const cached = window.localStorage.getItem(snapshotCacheKey(projectId));
-    if (!cached) return null;
-    const snapshot = JSON.parse(cached) as DashboardSnapshot;
-    if (!Array.isArray(snapshot.releases) || Number.isNaN(Date.parse(snapshot.updatedAt))) return null;
-    if (snapshot.stars !== undefined && parseGitHubStarCount({ stargazers_count: snapshot.stars }) === null) return null;
-    const isValid = snapshot.releases.every((release) => (
-      typeof release.version === 'string'
-      && typeof release.downloads === 'number'
-      && typeof release.publishedAt === 'string'
-      && typeof release.size === 'number'
-      && typeof release.url === 'string'
-      && typeof release.prerelease === 'boolean'
-      && (release.assets === undefined || (
-        release.assets !== null
-        && typeof release.assets === 'object'
-        && Object.values(release.assets).every((asset) => (
-          typeof asset.downloads === 'number'
-          && typeof asset.size === 'number'
-        ))
-      ))
-    ));
-    return isValid ? snapshot : null;
-  } catch {
-    return null;
-  }
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat('en').format(value);
-}
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat('en', {
-    day: 'numeric',
-    hour: '2-digit',
-    hour12: false,
-    month: 'short',
-    minute: '2-digit',
-    timeZone: 'UTC',
-    timeZoneName: 'short',
-    year: 'numeric',
-  }).format(new Date(value));
-}
-
-function timeAgo(date: Date | null) {
-  if (!date) return 'Waiting for GitHub';
-  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (seconds < 10) return 'Just now';
-  if (seconds < 60) return `${seconds}s ago`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
-}
-
-function formatTime(timestamp: number) {
-  return new Intl.DateTimeFormat('en', {
-    hour: '2-digit',
-    hour12: false,
-    minute: '2-digit',
-  }).format(new Date(timestamp));
-}
-
-function isDownloadHistory(value: unknown): value is DownloadHistory {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Partial<DownloadHistory>;
-  if (candidate.schemaVersion !== 1 || !Array.isArray(candidate.snapshots)) return false;
-  return candidate.snapshots.every((snapshot) => (
-    snapshot
-    && typeof snapshot === 'object'
-    && typeof snapshot.capturedAt === 'string'
-    && !Number.isNaN(Date.parse(snapshot.capturedAt))
-    && snapshot.projects
-    && typeof snapshot.projects === 'object'
-  ));
-}
-
-function calculateMetricGrowth(
-  history: DownloadHistory | null,
-  projectId: string,
-  getValue: (snapshot: HistoryProjectSnapshot) => number,
-): MetricGrowth {
-  const points = (history?.snapshots ?? []).flatMap((snapshot) => {
-    const projectSnapshot = snapshot.projects[projectId];
-    if (!projectSnapshot) return [];
-    const value = getValue(projectSnapshot);
-    return Number.isFinite(value) ? [{ capturedAt: snapshot.capturedAt, value }] : [];
-  }).sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt));
-
-  const latest = points.at(-1);
-  if (!latest) return { day: null, week: null, capturedAt: null };
-  const latestTime = Date.parse(latest.capturedAt);
-
-  const calculateDelta = (days: number): GrowthDelta | null => {
-    const targetTime = latestTime - days * DAY_MS;
-    const baseline = points.slice(0, -1).reduce<(typeof points)[number] | null>((closest, point) => {
-      if (Math.abs(Date.parse(point.capturedAt) - targetTime) > 18 * 60 * 60 * 1000) return closest;
-      if (!closest) return point;
-      return Math.abs(Date.parse(point.capturedAt) - targetTime) < Math.abs(Date.parse(closest.capturedAt) - targetTime) ? point : closest;
-    }, null);
-    if (!baseline) return null;
-    const absolute = latest.value - baseline.value;
-    return {
-      absolute,
-      percentage: baseline.value > 0 ? (absolute / baseline.value) * 100 : null,
-    };
-  };
-
-  return {
-    day: calculateDelta(1),
-    week: calculateDelta(7),
-    capturedAt: latest.capturedAt,
-  };
-}
-
-function buildGrowthSeries(
-  history: DownloadHistory | null,
-  projectId: string,
-  period: 'daily' | 'weekly',
-  getValue: (snapshot: HistoryProjectSnapshot) => number,
-  getAssets?: (snapshot: HistoryProjectSnapshot) => Record<string, number> | undefined,
-): GrowthSeriesPoint[] {
-  const points: GrowthHistoryPoint[] = (history?.snapshots ?? []).flatMap((snapshot) => {
-    const projectSnapshot = snapshot.projects[projectId];
-    if (!projectSnapshot) return [];
-    const total = getValue(projectSnapshot);
-    if (!Number.isFinite(total)) return [];
-    const assets = getAssets?.(projectSnapshot);
-    return [{ capturedAt: snapshot.capturedAt, total, ...(assets ? { assets } : {}) }];
-  }).sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt));
-  if (points.length < 2) return [];
-
-  const periodDays = period === 'daily' ? 1 : 7;
-  const limit = period === 'daily' ? 14 : 8;
-  const series: GrowthSeriesPoint[] = [];
-  let endpointIndex = points.length - 1;
-
-  while (endpointIndex > 0 && series.length < limit) {
-    const endpoint = points[endpointIndex];
-    const targetTime = Date.parse(endpoint.capturedAt) - periodDays * DAY_MS;
-    let baselineIndex = -1;
-    let baselineDistance = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < endpointIndex; index += 1) {
-      const distance = Math.abs(Date.parse(points[index].capturedAt) - targetTime);
-      if (distance <= 18 * 60 * 60 * 1000 && distance < baselineDistance) {
-        baselineIndex = index;
-        baselineDistance = distance;
-      }
-    }
-    if (baselineIndex < 0) break;
-
-    const date = new Date(endpoint.capturedAt);
-    const baseline = points[baselineIndex];
-    const assets = endpoint.assets && baseline.assets
-      ? Object.fromEntries(Object.entries(endpoint.assets).map(([assetId, downloads]) => [
-          assetId,
-          downloads - (baseline.assets?.[assetId] ?? 0),
-        ]))
-      : undefined;
-    series.unshift({
-      capturedAt: endpoint.capturedAt,
-      label: new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date),
-      value: endpoint.total - baseline.total,
-      ...(assets ? { assets } : {}),
-    });
-    endpointIndex = baselineIndex;
-  }
-
-  return series;
-}
 
 function AssetLegend({ assets }: { assets: [TrackedAssetConfig, TrackedAssetConfig] }) {
   return (
@@ -493,184 +172,6 @@ function AssetLegend({ assets }: { assets: [TrackedAssetConfig, TrackedAssetConf
 
 function ScopeChip({ label }: { label: string }) {
   return <span className="scope-chip"><SlidersHorizontal size={10} aria-hidden="true" />{label}</span>;
-}
-
-function formatShortDate(value: string) {
-  return new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(value));
-}
-
-function formatAge(value: string) {
-  const days = Math.floor((Date.now() - Date.parse(value)) / DAY_MS);
-  if (Number.isNaN(days)) return '';
-  if (days < 1) return 'today';
-  if (days < 30) return `${days}d ago`;
-  if (days < 365) return `${Math.round(days / 30)}mo ago`;
-  return `${(days / 365).toFixed(1)}y ago`;
-}
-
-function formatSignedNumber(value: number) {
-  if (value === 0) return '0';
-  return `${value > 0 ? '+' : '−'}${formatNumber(Math.abs(value))}`;
-}
-
-function formatGrowthPercentage(value: number | null) {
-  if (value === null) return 'New baseline';
-  if (value === 0) return '0%';
-  const rounded = Math.abs(value) < 10 ? Math.abs(value).toFixed(1) : Math.round(Math.abs(value)).toString();
-  return `${value > 0 ? '↑' : '↓'} ${rounded}%`;
-}
-
-function GrowthCell({ label, delta, historyStatus }: { label: string; delta: GrowthDelta | null; historyStatus: 'loading' | 'ready' | 'error' }) {
-  const direction = delta ? (delta.absolute > 0 ? 'up' : delta.absolute < 0 ? 'down' : 'flat') : 'pending';
-  return (
-    <div className={`growth-cell direction-${direction}`}>
-      <span>{label}</span>
-      <strong>{delta ? formatSignedNumber(delta.absolute) : '—'}</strong>
-      <small>{delta ? formatGrowthPercentage(delta.percentage) : historyStatus === 'loading' ? 'Loading history' : historyStatus === 'error' ? 'History unavailable' : 'Collecting history'}</small>
-    </div>
-  );
-}
-
-function StatCard({ label, value, note, icon, growth, historyStatus, loading = false }: { label: string; value: string; note: ReactNode; icon: ReactNode; growth?: MetricGrowth; historyStatus: 'loading' | 'ready' | 'error'; loading?: boolean }) {
-  return (
-    <article className={`stat-card${loading ? ' is-loading' : ''}`} aria-busy={loading}>
-      <div className="stat-topline">
-        <span className="stat-label">{label}</span>
-        <span className="stat-icon" aria-hidden="true">{icon}</span>
-      </div>
-      <strong>{value}</strong>
-      <p>{note}</p>
-      {!loading && growth && <div className="growth-deltas" title={growth.capturedAt ? `Growth snapshot captured ${formatDate(growth.capturedAt)}` : 'Growth history is being collected'}>
-        <GrowthCell label="24 hours" delta={growth.day} historyStatus={historyStatus} />
-        <GrowthCell label="7 days" delta={growth.week} historyStatus={historyStatus} />
-      </div>}
-    </article>
-  );
-}
-
-function ProjectSelector({ project, onSelect }: { project: ProjectConfig; onSelect: (projectId: string) => void }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, PROJECTS.findIndex((candidate) => candidate.id === project.id)));
-  const selectorRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const listboxId = useId();
-  const selectedIndex = Math.max(0, PROJECTS.findIndex((candidate) => candidate.id === project.id));
-
-  const focusOption = (index: number) => {
-    const nextIndex = (index + PROJECTS.length) % PROJECTS.length;
-    setActiveIndex(nextIndex);
-    optionRefs.current[nextIndex]?.focus();
-  };
-
-  const closeMenu = (restoreFocus = false) => {
-    setIsOpen(false);
-    if (restoreFocus) window.requestAnimationFrame(() => triggerRef.current?.focus());
-  };
-
-  const openMenu = (index = selectedIndex) => {
-    setActiveIndex(index);
-    setIsOpen(true);
-  };
-
-  const chooseProject = (candidate: ProjectConfig) => {
-    if (candidate.id !== project.id) onSelect(candidate.id);
-    closeMenu(true);
-  };
-
-  const handleTriggerKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      openMenu(selectedIndex);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      openMenu(selectedIndex);
-    } else if (event.key === 'Escape' && isOpen) {
-      event.preventDefault();
-      closeMenu();
-    }
-  };
-
-  const handleOptionKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number, candidate: ProjectConfig) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      focusOption(index + 1);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      focusOption(index - 1);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      focusOption(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      focusOption(PROJECTS.length - 1);
-    } else if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      chooseProject(candidate);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      closeMenu(true);
-    } else if (event.key === 'Tab') {
-      setIsOpen(false);
-    }
-  };
-
-  useLayoutEffect(() => {
-    if (isOpen) optionRefs.current[activeIndex]?.focus();
-  }, [isOpen]);
-
-  useEffect(() => {
-    setActiveIndex(selectedIndex);
-  }, [selectedIndex]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (event.target instanceof Node && !selectorRef.current?.contains(event.target)) setIsOpen(false);
-    };
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
-  }, [isOpen]);
-
-  return (
-    <div className={`project-selector${isOpen ? ' is-open' : ''}`} ref={selectorRef}>
-      <button
-        aria-controls={listboxId}
-        aria-expanded={isOpen}
-        aria-haspopup="listbox"
-        aria-label={`Tracked project: ${project.name}`}
-        className="project-selector-trigger"
-        onClick={() => isOpen ? closeMenu() : openMenu()}
-        onKeyDown={handleTriggerKeyDown}
-        ref={triggerRef}
-        type="button"
-      >
-        <Layers3 size={14} aria-hidden="true" />
-        <span>{project.name}</span>
-        <ChevronDown className="selector-chevron" size={13} aria-hidden="true" />
-      </button>
-      {isOpen && (
-        <div aria-label="Tracked project" className="project-menu" id={listboxId} role="listbox">
-          {PROJECTS.map((candidate, index) => (
-            <button
-              aria-selected={candidate.id === project.id}
-              className="project-option"
-              key={candidate.id}
-              onClick={() => chooseProject(candidate)}
-              onFocus={() => setActiveIndex(index)}
-              onKeyDown={(event) => handleOptionKeyDown(event, index, candidate)}
-              ref={(element) => { optionRefs.current[index] = element; }}
-              role="option"
-              tabIndex={index === activeIndex ? 0 : -1}
-              type="button"
-            >
-              {candidate.name}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function Home() {
