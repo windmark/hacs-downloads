@@ -44,7 +44,7 @@ Launch curves need a snapshot within 36 hours of a release, so they are availabl
 
 ## How it works
 
-GitHub records a `download_count` for every file uploaded to a release. For each configured project, the dashboard requests up to 100 published releases, selects the configured asset or assets, and aggregates their download counts. A multi-asset project's total is the sum of both asset counters; the separate values are retained for summary cards, distribution, stacked release and velocity charts, and the release table.
+GitHub records a `download_count` for every file uploaded to a release. For each configured project, the dashboard requests all published releases, selects the configured asset or assets, and aggregates their download counts. A multi-asset project's total is the sum of both asset counters; the separate values are retained for summary cards, distribution, stacked release and velocity charts, and the release table.
 
 These counters measure asset requests rather than people or installations. If one person downloads both tracked files, GitHub records two downloads and the combined project total increases by two.
 
@@ -219,7 +219,7 @@ The first snapshot establishes the baseline. Daily changes become available afte
 
 When an existing project changes from one tracked asset to a labeled pair, older snapshots do not contain a compatible asset breakdown and are intentionally excluded from the new growth calculation. The first multi-asset snapshot establishes a fresh baseline; stacked velocity appears after a compatible comparison snapshot is available.
 
-The dashboard uses GitHub's unauthenticated public API for release assets and public repository metadata such as the star count. Each project's most recent successful response is stored in `localStorage` and reused for five minutes. If GitHub's rate limit is reached, cached data remains visible and the dashboard retries after the reset time reported by GitHub.
+The dashboard uses GitHub's unauthenticated public API for release assets and public repository metadata such as the star count. Each project's most recent successful response is stored in `localStorage` and reused for ten minutes. If GitHub's rate limit is reached, cached data remains visible and the dashboard retries after the reset time reported by GitHub.
 
 For a high-traffic deployment, use a server-side proxy with appropriate authentication and caching. Never place a GitHub access token in client-side code.
 
@@ -227,7 +227,6 @@ For a high-traffic deployment, use a server-side proxy with appropriate authenti
 
 - Only public repositories are supported by the client-side implementation.
 - Each project tracks either one release asset or a configured pair of labeled release assets.
-- The dashboard reads the first 100 releases returned by GitHub.
 - Counts represent GitHub release-asset downloads, not unique users or confirmed installations; downloads served elsewhere are excluded.
 - Multi-asset totals add the tracked asset counters together, so downloading both assets produces two counted downloads rather than one installation.
 - Live totals can be newer than the most recent daily growth snapshot.

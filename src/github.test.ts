@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatGitHubStarCount, parseGitHubStarCount } from './github';
+import { describe, expect, it, vi } from 'vitest';
+import { fetchAllReleases, formatGitHubStarCount, parseGitHubStarCount } from './github';
 
 describe('parseGitHubStarCount', () => {
   it.each([
@@ -32,5 +32,19 @@ describe('formatGitHubStarCount', () => {
 
   it('avoids decimals for five-digit counts', () => {
     expect(formatGitHubStarCount(12_345)).toBe('12K');
+  });
+});
+
+describe('fetchAllReleases', () => {
+  it('combines pages and reports a failing page', async () => {
+    const page = (length: number) => new Response(JSON.stringify(Array.from({ length }, () => ({}))));
+    const fetchMock = vi.fn().mockResolvedValueOnce(page(100)).mockResolvedValueOnce(page(59));
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await fetchAllReleases('https://api.example', {})).releases).toHaveLength(159);
+    expect(fetchMock).toHaveBeenLastCalledWith('https://api.example/releases?per_page=100&page=2', {});
+
+    fetchMock.mockResolvedValueOnce(page(100)).mockResolvedValueOnce(new Response('{}', { status: 403 }));
+    expect((await fetchAllReleases('https://api.example', {})).response.status).toBe(403);
+    vi.unstubAllGlobals();
   });
 });

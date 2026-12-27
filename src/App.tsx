@@ -36,7 +36,7 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, MouseEvent as 
 import { useTooltip } from './Tooltip';
 import type { TipRow } from './Tooltip';
 import projectConfigs from './projects.json';
-import { formatGitHubStarCount, parseGitHubStarCount } from './github';
+import { fetchAllReleases, formatGitHubStarCount, parseGitHubStarCount } from './github';
 import { buildReleaseComparison, filterPrereleases, formatReleaseAge } from './releaseComparison';
 import {
   RECENT_RELEASE_COUNT,
@@ -247,7 +247,8 @@ function getInitialFilters(): Filters {
   }
   return filters;
 }
-const REFRESH_INTERVAL_MS = 300_000;
+// Unauthenticated visitors get 60 GitHub requests per hour; each refresh uses one per 100 releases plus one.
+const REFRESH_INTERVAL_MS = 600_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function getProject(projectId: string) {
@@ -743,9 +744,10 @@ export default function Home() {
           'X-GitHub-Api-Version': '2022-11-28',
         },
       };
-      const [response, repositoryResponse] = await Promise.all([
-        fetch(`https://api.github.com/repos/${project.owner}/${project.repo}/releases?per_page=100`, requestOptions),
-        fetch(`https://api.github.com/repos/${project.owner}/${project.repo}`, requestOptions),
+      const repositoryApiUrl = `https://api.github.com/repos/${project.owner}/${project.repo}`;
+      const [{ response, releases: payload }, repositoryResponse] = await Promise.all([
+        fetchAllReleases<GitHubRelease>(repositoryApiUrl, requestOptions),
+        fetch(repositoryApiUrl, requestOptions),
       ]);
       if (!response.ok) {
         const remaining = response.headers.get('X-RateLimit-Remaining');
@@ -768,7 +770,6 @@ export default function Home() {
         }
         throw new Error(`GitHub returned ${response.status}`);
       }
-      const payload = await response.json() as GitHubRelease[];
       const repositoryPayload: unknown = repositoryResponse.ok ? await repositoryResponse.json() as GitHubRepository : null;
       const stars = parseGitHubStarCount(repositoryPayload) ?? cachedSnapshot?.stars;
       const trackedAssets = projectAssets(project);
@@ -2021,7 +2022,7 @@ export default function Home() {
 
       <footer>
         <span>HACS Downloads · {project.name}</span>
-        <span>Data refreshes automatically every 5 minutes</span>
+        <span>Data refreshes automatically every 10 minutes</span>
       </footer>
     </main>
   );
