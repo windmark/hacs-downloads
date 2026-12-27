@@ -106,7 +106,7 @@ async function fetchStars(project, previous) {
     }
     history = starHistoryFromWeeks(weeks);
   } catch (error) {
-    console.warn(`${project.id}: extending previous star history (${error.message})`);
+    console.log(`::warning::${project.id}: extending previous star history (${error.message})`);
   }
   return { total, history: { ...history, [new Date().toISOString().slice(0, 10)]: total } };
 }
@@ -183,7 +183,7 @@ console.log(`Captured ${capturedDate}: ${projectEntries.length} projects, ${reta
 // Project metadata is best effort: a failing source keeps its previous data.
 const previousMeta = await readJson(metaPath, { schemaVersion: 1, projects: {} });
 const haAnalytics = await fetchHomeAssistantAnalytics().catch((error) => {
-  console.warn(`Skipping Home Assistant analytics: ${error.message}`);
+  console.log(`::warning::Skipping Home Assistant analytics: ${error.message}`);
   return null;
 });
 const metaEntries = await Promise.all(projects.map(async (project) => {
@@ -192,12 +192,12 @@ const metaEntries = await Promise.all(projects.map(async (project) => {
   try {
     meta.stars = await fetchStars(project, previous.stars);
   } catch (error) {
-    console.warn(`${project.id}: keeping previous stars (${error.message})`);
+    console.log(`::warning::${project.id}: keeping previous stars (${error.message})`);
   }
   try {
     meta.issues = await fetchIssues(project);
   } catch (error) {
-    console.warn(`${project.id}: keeping previous issues (${error.message})`);
+    console.log(`::warning::${project.id}: keeping previous issues (${error.message})`);
   }
   const domain = haDomain(project);
   const installs = domain ? readInstalls(haAnalytics, domain) : null;
