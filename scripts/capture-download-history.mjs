@@ -176,7 +176,8 @@ const retainedSnapshots = history.snapshots.filter((snapshot) => (
 retainedSnapshots.push(nextSnapshot);
 retainedSnapshots.sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt));
 
-await writeFile(historyPath, `${JSON.stringify({ schemaVersion: 1, snapshots: retainedSnapshots }, null, 2)}\n`);
+// One line per snapshot keeps the file small and its daily diffs readable.
+await writeFile(historyPath, `{"schemaVersion":1,"snapshots":[\n${retainedSnapshots.map((snapshot) => JSON.stringify(snapshot)).join(',\n')}\n]}\n`);
 console.log(`Captured ${capturedDate}: ${projectEntries.length} projects, ${retainedSnapshots.length} retained snapshots.`);
 
 // Project metadata is best effort: a failing source keeps its previous data.
