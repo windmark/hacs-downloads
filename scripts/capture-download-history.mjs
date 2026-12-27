@@ -1,13 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { starHistoryFromWeeks } from './star-history.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const projectsPath = path.join(projectRoot, 'src', 'projects.json');
 const historyPath = path.join(projectRoot, 'public', 'download-history.json');
 const metaPath = path.join(projectRoot, 'public', 'project-meta.json');
 const haAnalyticsUrl = 'https://analytics.home-assistant.io/custom_integrations.json';
-const maxStarPages = 50;
+const maxStarPages = 100;
+const starWeeksPerPage = 30;
 const maxIssuePages = 10;
 const githubApiVersion = '2022-11-28';
 const retentionDays = 400;
@@ -29,9 +31,9 @@ function projectAssets(project) {
   }];
 }
 
-function githubHeaders(accept = 'application/vnd.github+json') {
+function githubHeaders() {
   const headers = {
-    Accept: accept,
+    Accept: 'application/vnd.github+json',
     'User-Agent': 'hacs-downloads-history',
     'X-GitHub-Api-Version': githubApiVersion,
   };
@@ -39,8 +41,8 @@ function githubHeaders(accept = 'application/vnd.github+json') {
   return headers;
 }
 
-async function getJson(url, accept) {
-  const response = await fetch(url, { headers: githubHeaders(accept) });
+async function getJson(url) {
+  const response = await fetch(url, { headers: githubHeaders() });
   if (!response.ok) throw new Error(`${url}: GitHub returned ${response.status}`);
   return response.json();
 }
@@ -90,28 +92,23 @@ async function fetchProject(project) {
 
 const publishedDates = new Map();
 
-/** Daily cumulative star counts, backfilled from starred_at timestamps for repositories up to 5,000 stars. */
+/** Daily cumulative star counts; if the history endpoint fails, today's total still extends the previous history. */
 async function fetchStars(project, previous) {
-  const repository = await getJson(`https://api.github.com/repos/${project.owner}/${project.repo}`);
-  const total = repository.stargazers_count;
-  const today = new Date().toISOString().slice(0, 10);
-  if (total > maxStarPages * 100) {
-    return { total, history: { ...(previous?.history ?? {}), [today]: total } };
+  const repositoryUrl = `https://api.github.com/repos/${project.owner}/${project.repo}`;
+  const { stargazers_count: total } = await getJson(repositoryUrl);
+  let history = previous?.history ?? {};
+  try {
+    const weeks = [];
+    for (let page = 1; page <= maxStarPages; page += 1) {
+      const batch = await getJson(`${repositoryUrl}/stargazers/history?per_page=${starWeeksPerPage}&page=${page}`);
+      weeks.push(...batch);
+      if (batch.length < starWeeksPerPage) break;
+    }
+    history = starHistoryFromWeeks(weeks);
+  } catch (error) {
+    console.warn(`${project.id}: extending previous star history (${error.message})`);
   }
-  const starredAt = [];
-  for (let page = 1; page <= maxStarPages; page += 1) {
-    const batch = await getJson(
-      `https://api.github.com/repos/${project.owner}/${project.repo}/stargazers?per_page=100&page=${page}`,
-      'application/vnd.github.star+json',
-    );
-    starredAt.push(...batch.map((entry) => entry.starred_at).filter(Boolean));
-    if (batch.length < 100) break;
-  }
-  starredAt.sort();
-  const history = {};
-  starredAt.forEach((timestamp, index) => { history[timestamp.slice(0, 10)] = index + 1; });
-  history[today] = total;
-  return { total, history };
+  return { total, history: { ...history, [new Date().toISOString().slice(0, 10)]: total } };
 }
 
 /** Issues (not pull requests) opened in the retention window, used to spot regressions after releases. */

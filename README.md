@@ -38,7 +38,7 @@ HACS Download Analytics turns the download counters exposed by GitHub Releases i
 
 ## Daily metadata
 
-The scheduled workflow also writes `public/project-meta.json` with release publish dates, daily star counts (backfilled from GitHub's `starred_at` timestamps for repositories with up to 5,000 stars), issues opened in the retention window, and Home Assistant analytics installs. Each source fails independently and keeps its previous data. The Home Assistant domain defaults to the tracked `.zip` name without the extension; set `"haDomain"` on a project in `src/projects.json` when it differs.
+The scheduled workflow also writes `public/project-meta.json` with release publish dates, daily star counts (from GitHub's star history endpoint), issues opened in the retention window, and Home Assistant analytics installs. Each source fails independently and keeps its previous data. The Home Assistant domain defaults to the tracked `.zip` name without the extension; set `"haDomain"` on a project in `src/projects.json` when it differs.
 
 Launch curves need a snapshot within 36 hours of a release, so they are available only for releases published after daily tracking started. Values between snapshots are linearly interpolated from zero at publish time.
 
