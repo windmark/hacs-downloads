@@ -66,6 +66,7 @@ import {
   findHotfix,
   forecastFirstWeek,
   issuesAfterRelease,
+  isStale,
   launchCurve,
   median,
   milestoneHours,
@@ -1189,6 +1190,8 @@ export default function Home() {
   const starsWeek = deltaSince(starSeries, 7);
   const starsMonth = deltaSince(starSeries, 30);
   const installs = latestInstalls(projectMeta);
+  const lastStarDay = starSeries.at(-1)?.t;
+  const lastCapture = timeline.at(-1)?.t;
   const recentIssues = (projectMeta?.issues ?? []).filter((issue) => Date.now() - Date.parse(issue.createdAt) <= 30 * INSIGHT_DAY_MS);
   const issuesPerRelease = median(stableReleases.slice(0, 5)
     .filter((release) => releaseAgeDays(release.publishedAt) >= 3)
@@ -1605,7 +1608,7 @@ export default function Home() {
                 <div><dt>Peak</dt><dd>{growthPeak ? <>{formatSignedNumber(growthPeak.value)}<small>{growthPeak.label}</small></> : '—'}</dd></div>
               </dl>
             )}
-            <p><i className="release-dot" aria-hidden="true" /> marks a day with a release. The dashed line is the average. Hover a bar for details. History is captured daily at approximately 04:17 UTC.</p>
+            <p><i className="release-dot" aria-hidden="true" /> marks a day with a release. The dashed line is the average. Hover a bar for details.{lastCapture !== undefined && <> <span className={isStale(lastCapture) ? 'is-stale' : undefined}>{isStale(lastCapture) ? 'Daily history is outdated. ' : ''}Last daily capture: {formatDate(new Date(lastCapture).toISOString())}.</span></>}</p>
           </aside>
         </div>
       </section>
@@ -1857,7 +1860,7 @@ export default function Home() {
           {starSeries.length >= 2
             ? <>
                 <LineChart label={`Cumulative GitHub stars for ${project.name}`} height={130} series={[{ id: 'stars', points: starSeries, color: '#3dbfa5', area: true }]} showEnd valueLabel="Stars" />
-                <div className="detail-axis"><span>{formatShortDate(new Date(starSeries[0].t).toISOString())}</span><span>Today</span></div>
+                <div className="detail-axis"><span>{formatShortDate(new Date(starSeries[0].t).toISOString())}</span><span className={lastStarDay !== undefined && isStale(lastStarDay) ? 'is-stale' : undefined}>{lastStarDay !== undefined && isStale(lastStarDay) ? `Last update ${formatShortDate(new Date(lastStarDay).toISOString())}` : 'Today'}</span></div>
               </>
             : <div className="insight-placeholder">Star history appears after the next daily capture.</div>}
           <dl className="community-stats">
@@ -1888,7 +1891,7 @@ export default function Home() {
             </div>
           </dl>
           <p className="panel-intro">{installs
-            ? <>Installs that opted in to Home Assistant analytics for <code>{projectMeta?.installs?.domain}</code>; the real number is higher. That&rsquo;s {summary ? (summary.total / Math.max(1, installs.total)).toFixed(1) : '—'} downloads per reported install.</>
+            ? <>Installs that opted in to Home Assistant analytics for <code>{projectMeta?.installs?.domain}</code>{isStale(Date.parse(installs.date)) ? ` (last update ${formatShortDate(installs.date)})` : ''}; the real number is higher. That&rsquo;s {summary ? (summary.total / Math.max(1, installs.total)).toFixed(1) : '—'} downloads per reported install.</>
             : <>Captured daily from Home Assistant&rsquo;s opt-in analytics when the integration&rsquo;s domain appears there. Set <code>haDomain</code> in <code>projects.json</code> if it differs from the zip name.</>}</p>
         </aside>
       </section>

@@ -4,6 +4,11 @@ export const DAY_MS = 24 * HOUR_MS;
 const MAX_INTERPOLATION_GAP_MS = 36 * HOUR_MS;
 export const FIRST_WEEK_DAYS = 7;
 
+/** Daily captures can start hours late, so data only counts as stale after three days. */
+export function isStale(t: number, now = Date.now()) {
+  return now - t > 3 * DAY_MS;
+}
+
 export type SnapshotProject = {
   total: number;
   releases: Record<string, number>;
