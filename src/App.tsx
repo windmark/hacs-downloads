@@ -1062,7 +1062,7 @@ export default function Home() {
                   key={point.capturedAt}
                   tabIndex={0}
                   {...tip(() => ({
-                    title: growthRange === 'daily' ? point.label : `7 days to ${point.label}`,
+                    title: growthRange === 'daily' ? `${point.label} · ${point.hours} h` : `7 days to ${point.label}`,
                     subtitle: released.length ? `Released ${released.join(', ')}` : undefined,
                     rows: [
                       ...(showAssetStack && secondaryAsset ? [
@@ -1091,7 +1091,7 @@ export default function Home() {
               })}
           </div>
           <aside className="growth-summary" aria-live="polite">
-            <span>Latest {growthRange === 'daily' ? '24 hours' : '7 days'}</span>
+            <span>Latest {growthRange === 'daily' ? `${latestGrowth?.hours ?? 24} hours` : '7 days'}</span>
             <strong>{latestGrowth ? formatSignedNumber(latestGrowth.value) : '—'}</strong>
             <small>new {hasAssetBreakdown ? 'tracked downloads' : 'downloads'}</small>
             {latestGrowth?.assets && hasAssetBreakdown && secondaryAsset && (
