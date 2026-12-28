@@ -23,7 +23,7 @@ export function StatCard({ label, value, note, icon, growth, historyStatus, load
       <strong>{value}</strong>
       <p>{note}</p>
       {!loading && growth && <div className="growth-deltas" title={growth.capturedAt ? `Growth snapshot captured ${formatDate(growth.capturedAt)}` : 'Growth history is being collected'}>
-        <GrowthCell label="24 hours" delta={growth.day} historyStatus={historyStatus} />
+        <GrowthCell label={`${growth.day?.hours ?? 24} hours`} delta={growth.day} historyStatus={historyStatus} />
         <GrowthCell label="7 days" delta={growth.week} historyStatus={historyStatus} />
       </div>}
     </article>

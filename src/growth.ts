@@ -1,5 +1,7 @@
 import { DAY_MS } from './insights';
 
+const HOUR_MS = 60 * 60 * 1000;
+
 export type HistoryProjectSnapshot = {
   total: number;
   releases: Record<string, number>;
@@ -20,6 +22,7 @@ export type DownloadHistory = {
 
 export type GrowthDelta = {
   absolute: number;
+  hours: number;
   percentage: number | null;
 };
 
@@ -32,6 +35,7 @@ export type MetricGrowth = {
 export type GrowthSeriesPoint = {
   capturedAt: string;
   label: string;
+  hours: number;
   value: number;
   assets?: Record<string, number>;
 };
@@ -83,6 +87,7 @@ export function calculateMetricGrowth(
     const absolute = latest.value - baseline.value;
     return {
       absolute,
+      hours: Math.round((latestTime - Date.parse(baseline.capturedAt)) / HOUR_MS),
       percentage: baseline.value > 0 ? (absolute / baseline.value) * 100 : null,
     };
   };
@@ -141,6 +146,7 @@ export function buildGrowthSeries(
     series.unshift({
       capturedAt: endpoint.capturedAt,
       label: new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date),
+      hours: Math.round((Date.parse(endpoint.capturedAt) - Date.parse(baseline.capturedAt)) / HOUR_MS),
       value: endpoint.total - baseline.total,
       ...(assets ? { assets } : {}),
     });
