@@ -30,9 +30,10 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import { useTooltip } from './Tooltip';
+import { useScrollToEnd } from './useScrollToEnd';
 import type { TipRow } from './Tooltip';
 import { PROJECTS, LAST_PROJECT_KEY, getProject, resolveAssetName, projectAssets, displayAssetName, getInitialProjectId } from './projects';
 import type { TrackedAssetConfig } from './projects';
@@ -204,7 +205,6 @@ export default function Home() {
   const requestSequence = useRef(0);
   const inFlightProject = useRef<string | null>(null);
   const rateLimitResetRef = useRef<number | null>(initialRateLimitReset);
-  const chartAreaRef = useRef<HTMLDivElement | null>(null);
 
   const refresh = useCallback(async (force = false) => {
     const resetAt = rateLimitResetRef.current;
@@ -605,10 +605,7 @@ export default function Home() {
 
   const releaseComparison = useMemo(() => buildReleaseComparison(releases), [releases]);
 
-  useLayoutEffect(() => {
-    const chartArea = chartAreaRef.current;
-    if (chartArea) chartArea.scrollLeft = chartArea.scrollWidth;
-  }, [latestChartVersion, project.id, releaseWindow]);
+  const chartAreaRef = useScrollToEnd([project.id, latestChartVersion, chartReleases.length].join());
 
   const chartValue = (release: ReleaseMetric) => chartMetric === 'rate' ? downloadsPerDay(release) : release.downloads;
   const maxDownloads = Math.max(
@@ -718,6 +715,7 @@ export default function Home() {
     const byVersion = Object.fromEntries(Object.entries(day.byVersion).filter(([version]) => isIncludedVersion(version)));
     return { ...day, byVersion, total: Object.values(byVersion).reduce((sum, value) => sum + value, 0) };
   });
+  const velocityRef = useScrollToEnd([project.id, velocityView, growthSeries.length, growthSeries.at(-1)?.capturedAt, includedMix.length].join());
   const mixTotals = includedMix.reduce<Record<string, number>>((totals, day) => {
     Object.entries(day.byVersion).forEach(([version, value]) => { totals[version] = (totals[version] ?? 0) + value; });
     return totals;
@@ -985,11 +983,7 @@ export default function Home() {
           </div>
         </div>
         <div className="growth-layout">
-          <div
-            className={`velocity-chart${(velocityView === 'versions' ? includedMix.length : growthSeries.length) > 10 ? ' is-dense' : ''}`}
-            role="group"
-            aria-label={`${growthRange === 'daily' ? 'Daily' : 'Weekly'} new ${hasAssetBreakdown ? 'tracked downloads' : 'downloads'} for ${project.name}`}
-          >
+          <div className="velocity-frame">
             {velocityView !== 'versions' && growthSeries.length > 1 && growthAverage !== null && growthAverage > 0 && (
               <span
                 className="velocity-average"
@@ -997,6 +991,12 @@ export default function Home() {
                 aria-hidden="true"
               ><b>avg {formatSignedNumber(Math.round(growthAverage))}</b></span>
             )}
+          <div
+            ref={velocityRef}
+            className={`velocity-chart${(velocityView === 'versions' ? includedMix.length : growthSeries.length) > 10 ? ' is-dense' : ''}`}
+            role="group"
+            aria-label={`${growthRange === 'daily' ? 'Daily' : 'Weekly'} new ${hasAssetBreakdown ? 'tracked downloads' : 'downloads'} for ${project.name}`}
+          >
             {velocityView === 'versions'
               ? includedMix.length === 0
                 ? <div className="growth-placeholder">
@@ -1089,6 +1089,7 @@ export default function Home() {
                 </div>
                 );
               })}
+          </div>
           </div>
           <aside className="growth-summary" aria-live="polite">
             <span>Latest {growthRange === 'daily' ? `${latestGrowth?.hours ?? 24} hours` : '7 days'}</span>
