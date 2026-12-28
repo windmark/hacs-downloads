@@ -193,7 +193,7 @@ When the query parameter is missing or invalid, the dashboard restores the most 
 
 The included [GitHub Pages workflow](.github/workflows/deploy-pages.yml) builds and deploys the dashboard after every push to `main`. It also supports manual runs from the repository's **Actions** tab.
 
-Once a day, the same workflow captures current download counters, replaces that day's entry in `public/download-history.json`, commits the updated file, and deploys the refreshed dashboard. It is scheduled for 04:17 UTC, but GitHub often starts scheduled runs several hours late. When an optional source fails, the run shows a warning and the dashboard marks data older than three days as outdated. Manual workflow runs also capture a snapshot.
+Once a day, the same workflow captures current download counters, adds them to `public/download-history.json`, commits the updated file, and deploys the refreshed dashboard. It is scheduled for 04:17 UTC, but GitHub often starts scheduled runs several hours late. When an optional source fails, the run shows a warning and the dashboard marks data older than three days as outdated. Only the first run of a day stores download counters; later runs refresh stars, issues, and installs.
 
 1. Open the repository on GitHub.
 2. Go to **Settings → Pages**.

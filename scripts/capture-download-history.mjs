@@ -166,7 +166,12 @@ const history = JSON.parse(await readFile(historyPath, 'utf8'));
 const capturedAt = new Date().toISOString();
 const capturedDate = capturedAt.slice(0, 10);
 const projectEntries = await Promise.all(projects.map(async (project) => [project.id, await fetchProject(project)]));
-const nextSnapshot = { capturedAt, projects: Object.fromEntries(projectEntries) };
+// The first capture of a day stays, so manual reruns don't stretch the daily interval.
+const existingSnapshot = history.snapshots.find((snapshot) => snapshot.capturedAt.slice(0, 10) === capturedDate);
+const nextSnapshot = {
+  capturedAt: existingSnapshot?.capturedAt ?? capturedAt,
+  projects: { ...Object.fromEntries(projectEntries), ...existingSnapshot?.projects },
+};
 const retentionStart = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
 const retainedSnapshots = history.snapshots.filter((snapshot) => (
   Date.parse(snapshot.capturedAt) >= retentionStart
