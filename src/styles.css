@@ -210,7 +210,7 @@ a { color: inherit; text-decoration: none; }
   padding: 8px 4px 0;
   position: relative;
 }
-.velocity-frame { min-width: 0; position: relative; }
+.velocity-frame { align-self: start; min-width: 0; position: relative; }
 .velocity-chart, .chart-area {
   -webkit-overflow-scrolling: touch;
   outline: none;
