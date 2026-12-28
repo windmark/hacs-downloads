@@ -23,7 +23,7 @@ HACS Download Analytics turns the download counters exposed by GitHub Releases i
 - Compare releases fairly with downloads per day since release, see a multi-version share donut, and track how much of the past week's downloads went to the latest release.
 - Sort the release table, export the current view as CSV, and see when the latest release is projected to pass the previous record at its current pace.
 - Reconstruct each release's launch (day 0, day 1, day 2, days 3–6, day 7+) from daily snapshots, with milestone times, a first-week total projected from earlier releases, and how long it took to win most daily downloads.
-- Split daily downloads by version to see how quickly users upgrade, with release markers and unusual spikes flagged on the velocity chart.
+- See each version's share of daily downloads to follow how quickly users upgrade, with release markers and unusual spikes flagged on the velocity chart.
 - Estimate active installs from typical first-week downloads, plus the share of downloads on older versions, release cadence and hotfixes, beta-tester pool size, and the next download milestone with an ETA.
 - Follow community and quality signals: star history, issues opened within 72 hours of a release, release-note reactions, and Home Assistant's opt-in active-installation counts when the integration reports them.
 - Expand any release in the table for its cumulative curve and lifecycle details, and compare all tracked projects in a portfolio view when more than one is configured.

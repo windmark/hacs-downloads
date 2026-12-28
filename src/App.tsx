@@ -720,9 +720,6 @@ export default function Home() {
     Object.entries(day.byVersion).forEach(([version, value]) => { totals[version] = (totals[version] ?? 0) + value; });
     return totals;
   }, {});
-  const mixLeaders = Object.entries(mixTotals)
-    .filter(([version]) => !prereleaseVersions.has(version))
-    .sort((a, b) => b[1] - a[1]).slice(0, 3).map(([version]) => version);
   const publishedAtByVersion = new Map(allReleases.map((release) => [release.version, Date.parse(release.publishedAt)]));
   const newestFirst = (a: string, b: string) => (publishedAtByVersion.get(b) ?? 0) - (publishedAtByVersion.get(a) ?? 0)
     || b.localeCompare(a, undefined, { numeric: true });
@@ -732,12 +729,17 @@ export default function Home() {
       const t = Date.parse(release.publishedAt);
       return !latest || t > latest.t ? { version: release.version, t } : latest;
     }, null)?.version;
-  const coloredVersions = [...new Set([
+  // The newest stable versions get their own colour; other share segments take whatever that chart leaves free.
+  const recentVersions = [...new Set([
     ...(latestStableVersion ? [latestStableVersion] : []),
-    ...shareSegments.filter((segment) => !segment.isOther && !prereleaseVersions.has(segment.id)).map((segment) => segment.id),
-    ...mixLeaders,
-  ])].sort(newestFirst);
-  const versionColorMap = new Map(coloredVersions.map((version, index) => [version, VERSION_COLORS[index % VERSION_COLORS.length]]));
+    ...Object.keys(mixTotals).filter((version) => !prereleaseVersions.has(version)),
+  ])].sort(newestFirst).slice(0, VERSION_COLORS.length);
+  const versionColorMap = new Map(recentVersions.map((version, index) => [version, VERSION_COLORS[index]]));
+  const shareVersions = shareSegments.filter((segment) => !segment.isOther && !prereleaseVersions.has(segment.id)).map((segment) => segment.id);
+  shareVersions.filter((version) => !versionColorMap.has(version)).forEach((version) => {
+    const used = shareVersions.map((entry) => versionColorMap.get(entry));
+    versionColorMap.set(version, VERSION_COLORS.find((color) => !used.includes(color)) ?? OLDER_COLOR);
+  });
   const versionColor = (version: string) => (prereleaseVersions.has(version) ? PRERELEASE_COLOR : versionColorMap.get(version) ?? OLDER_COLOR);
   const shareColors = shareSegments.map((segment) => (segment.isOther ? OLDER_COLOR : versionColor(segment.id)));
   const shareTip = (index: number) => {
@@ -754,14 +756,13 @@ export default function Home() {
     };
   };
   const mixCategories = [
-    ...[...mixLeaders]
-      .sort(newestFirst)
+    ...recentVersions
+      .filter((version) => mixTotals[version])
       .map((version) => ({ id: version, label: version, color: versionColor(version), striped: false })),
     { id: 'older', label: 'Older stable', color: OLDER_COLOR, striped: false },
     ...(includePrereleases ? [{ id: 'pre', label: 'Pre-releases', color: PRERELEASE_COLOR, striped: true }] : []),
   ];
-  const mixCategory = (version: string) => (prereleaseVersions.has(version) ? 'pre' : mixLeaders.includes(version) ? version : 'older');
-  const maxMix = Math.max(1, ...includedMix.map((day) => day.total));
+  const mixCategory = (version: string) => (prereleaseVersions.has(version) ? 'pre' : recentVersions.includes(version) ? version : 'older');
   const growthSpikes = detectSpikes(growthSeries.map((point) => point.value));
   const releasesBetween = (start: number, end: number) => releases.filter((release) => {
     const published = Date.parse(release.publishedAt);
@@ -979,11 +980,12 @@ export default function Home() {
           <div className="segmented-control" role="radiogroup" aria-label="Growth view">
             <button aria-checked={velocityView === 'daily'} className={velocityView === 'daily' ? 'active' : ''} onClick={() => setVelocityView('daily')} role="radio" type="button">Daily</button>
             <button aria-checked={velocityView === 'weekly'} className={velocityView === 'weekly' ? 'active' : ''} onClick={() => setVelocityView('weekly')} role="radio" type="button">Weekly</button>
-            <button aria-checked={velocityView === 'versions'} className={velocityView === 'versions' ? 'active' : ''} onClick={() => setVelocityView('versions')} role="radio" type="button" title="Which versions people downloaded each day">By version</button>
+            <button aria-checked={velocityView === 'versions'} className={velocityView === 'versions' ? 'active' : ''} onClick={() => setVelocityView('versions')} role="radio" type="button" title="Each version’s share of the day’s downloads">By version</button>
           </div>
         </div>
         <div className="growth-layout">
           <div className="velocity-frame">
+            {velocityView === 'versions' && includedMix.length > 0 && <span className="velocity-average" style={{ '--avg': 0.5 } as CSSProperties} aria-hidden="true" />}
             {velocityView !== 'versions' && growthSeries.length > 1 && growthAverage !== null && growthAverage > 0 && (
               <span
                 className="velocity-average"
@@ -993,9 +995,9 @@ export default function Home() {
             )}
           <div
             ref={velocityRef}
-            className={`velocity-chart${(velocityView === 'versions' ? includedMix.length : growthSeries.length) > 10 ? ' is-dense' : ''}`}
+            className={`velocity-chart${velocityView === 'versions' ? ' is-share' : growthSeries.length > 10 ? ' is-dense' : ''}`}
             role="group"
-            aria-label={`${growthRange === 'daily' ? 'Daily' : 'Weekly'} new ${hasAssetBreakdown ? 'tracked downloads' : 'downloads'} for ${project.name}`}
+            aria-label={velocityView === 'versions' ? `Share of daily downloads by version for ${project.name}` : `${growthRange === 'daily' ? 'Daily' : 'Weekly'} new ${hasAssetBreakdown ? 'tracked downloads' : 'downloads'} for ${project.name}`}
           >
             {velocityView === 'versions'
               ? includedMix.length === 0
@@ -1015,7 +1017,7 @@ export default function Home() {
                       className={`velocity-column${index === includedMix.length - 1 ? ' is-last' : ''}`}
                       key={day.t}
                       tabIndex={0}
-                      aria-label={`${day.label}: ${segments.filter((segment) => segment.value).map((segment) => `${segment.label} ${segment.value}`).join(', ') || 'no downloads'}${released.length ? `. Released ${released.join(', ')}` : ''}`}
+                      aria-label={`${day.label}: ${segments.filter((segment) => segment.value).map((segment) => `${segment.label} ${Math.round((segment.value / day.total) * 100)}%`).join(', ') || 'no downloads'}${day.total ? ` of ${day.total} downloads` : ''}${released.length ? `. Released ${released.join(', ')}` : ''}`}
                       {...tip(() => ({
                         title: day.label,
                         subtitle: released.length ? `Released ${released.join(', ')}` : undefined,
@@ -1033,7 +1035,7 @@ export default function Home() {
                     >
                       <span className="velocity-value">{released.length > 0 && <i className="release-dot" aria-label={`Released ${released.join(', ')}`} />}<span className="velocity-number">{day.total ? `+${formatNumber(day.total)}` : '0'}</span></span>
                       <span className="velocity-track">
-                        <span className="velocity-stack" data-tip-anchor style={{ height: `${Math.max((day.total / maxMix) * 100, day.total ? 5 : 0)}%` }}>
+                        <span className="velocity-stack" data-tip-anchor style={{ height: day.total ? '100%' : 0 }}>
                           {[...segments].reverse().filter((segment) => segment.value > 0).map((segment) => (
                             <i className={`bar-segment${segment.striped ? ' is-striped' : ''}`} key={segment.id} style={{ flexGrow: segment.value, ...(segment.striped ? {} : { background: segment.color }) }} />
                           ))}
@@ -1110,7 +1112,7 @@ export default function Home() {
                 <div><dt>Peak</dt><dd>{growthPeak ? <>{formatSignedNumber(growthPeak.value)}<small>{growthPeak.label}</small></> : '—'}</dd></div>
               </dl>
             )}
-            <p><i className="release-dot" aria-hidden="true" /> marks a day with a release. The dashed line is the average. Hover a bar for details.{lastCapture !== undefined && <> <span className={isStale(lastCapture) ? 'is-stale' : undefined}>{isStale(lastCapture) ? 'Daily history is outdated. ' : ''}Last daily capture: {formatDate(new Date(lastCapture).toISOString())}.</span></>}</p>
+            <p><i className="release-dot" aria-hidden="true" /> marks a day with a release. {velocityView === 'versions' ? 'Each bar is 100% of that day’s downloads, with the total above it. The dashed line is 50%.' : 'The dashed line is the average.'} Hover a bar for details.{lastCapture !== undefined && <> <span className={isStale(lastCapture) ? 'is-stale' : undefined}>{isStale(lastCapture) ? 'Daily history is outdated. ' : ''}Last daily capture: {formatDate(new Date(lastCapture).toISOString())}.</span></>}</p>
           </aside>
         </div>
       </section>
